@@ -1,4 +1,4 @@
 plugins { id 'com.android.application' }
 android { namespace 'com.pixmediamotion.editor'; compileSdk 35
- defaultConfig { applicationId 'com.pixmediamotion.editor'; minSdk 26; targetSdk 34; versionCode 8; versionName '0.2.6' }
+ defaultConfig { applicationId 'com.pixmediamotion.editor'; minSdk 26; targetSdk 34; versionCode 9; versionName '0.2.7' }
 }
