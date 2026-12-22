@@ -1,6 +1,6 @@
 plugins { id 'com.android.application' }
 android { namespace 'com.pixmediamotion.editor'; compileSdk 35
- defaultConfig { applicationId 'com.pixmediamotion.editor'; minSdk 26; targetSdk 34; versionCode 13; versionName '0.3.1' }
+ defaultConfig { applicationId 'com.pixmediamotion.editor'; minSdk 26; targetSdk 34; versionCode 14; versionName '0.3.2' }
 }
 
 dependencies { implementation 'androidx.media3:media3-transformer:1.5.1' }
