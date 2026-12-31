@@ -46,23 +46,27 @@ def swipe(x1,y1,x2,y2,ms=350):
 def has(r,text): return bool(matches(r,text))
 def screenshot_xml(name): snap(name);dump(name)
 def picker(filename):
-    r=dump("picker")
+    # Wait until DocumentsUI, rather than the editor, is active.
+    end=time.monotonic()+30
+    while time.monotonic()<end:
+        r=dump("picker")
+        if any("documentsui" in (n.get("package") or "") for n in r.iter("node")):break
+        time.sleep(.8)
+    else: raise AssertionError("Android document picker did not open")
     if not has(r,filename):
-        nav=[n for n in r.iter("node") if "root" in norm(n.get("content-desc") or "") or "navigation drawer" in norm(n.get("content-desc") or "")]
-        if nav:tap(nav[0]);r=dump("picker-roots")
-        if not has(r,"Downloads") and not has(r,filename):
-            # DocumentsUI toolbar navigation is located at the upper left.
-            adb("shell","input","tap","28","36");time.sleep(.7);r=dump("picker-roots")
-        if has(r,"Downloads"):tap(matches(r,"Downloads")[0])
-        elif has(r,"Internal storage"):
-            tap(matches(r,"Internal storage")[0]);click("Download")
-    click(filename,30)
-    time.sleep(.8)
+        click("Show roots",10)
+        r=dump("picker-roots")
+        if not has(r,"Downloads"):
+            # Wait for drawer expansion to settle.
+            wait_for("Downloads",12);r=dump("picker-roots")
+        click("Downloads",10)
+    click(filename,35)
+    time.sleep(1.2)
     r=dump()
     # Multi-select document picker may require explicit Open.
     for name in ["Open","SELECT","Select","Aç","Seç"]:
         a=matches(r,name)
-        if a and a[0].get("package","")!=PACKAGE:
+        if a and "documentsui" in (a[0].get("package") or ""):
             tap(a[0]);break
 def seekbar_values():
     return [n for n in dump().iter("node") if n.get("class")=="android.widget.SeekBar"]
