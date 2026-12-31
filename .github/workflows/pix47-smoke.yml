@@ -1,0 +1,54 @@
+name: PixMedia V0.4.7 runtime smoke test
+on:
+  push:
+    paths: ['.github/workflows/pix47-smoke.yml', '.github/scripts/pix47-smoke.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52819874102
+          name: PixMediaMotion-0.4.7
+          path: /tmp/pix47
+      - name: Verify exact APK and prepare synthetic fixtures
+        run: |
+          APK=$(find /tmp/pix47 -name '*.apk' -type f)
+          test "$(sha256sum "$APK" | cut -d' ' -f1)" = "63c7e1b26111885e34d80039058f8ebba5319b111a6f78e2cfa10bbd87ec8a99"
+          cp "$APK" pix47.apk
+          mkdir -p qa-evidence fixtures
+          SIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
+          "$SIGNER" verify --verbose --print-certs pix47.apk | tee qa-evidence/signing.txt
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          python3 -m pip install pillow numpy
+          ffmpeg -hide_banner -loglevel error -f lavfi -i color=c=0xCF3030:s=640x360:r=24:d=6 -c:v libx264 -pix_fmt yuv420p -an fixtures/PM_BASE_47.mp4
+          ffmpeg -hide_banner -loglevel error -f lavfi -i color=c=0x00E6EC:s=320x180:r=24:d=2 -vf "drawbox=x=20:y=20:w=50:h=50:color=0x00FF00:t=fill" -c:v libx264 -pix_fmt yuv420p -an fixtures/PM_INSET_47.mp4
+          python3 -c "from PIL import Image; Image.new('RGB',(320,180),(255,230,0)).save('fixtures/PM_STILL_47.png')"
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Test the exact APK through Android UI
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: |
+            adb install pix47.apk
+            python3 .github/scripts/pix47-smoke.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: PixMediaMotion-0.4.7-QA
+          path: qa-evidence/
+          retention-days: 14
